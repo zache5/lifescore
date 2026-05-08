@@ -36,3 +36,19 @@ export function clearUnlock(runId: string) {
   if (typeof window === "undefined") return;
   try { localStorage.removeItem(`${KEY_PREFIX}${runId}`); } catch {}
 }
+
+// "Just unlocked" pulse: written by App right after Stripe verification, read
+// once by the results UI to render a welcome banner, then cleared.
+const JUST_PREFIX = "lifescore.just-unlocked.v1.";
+export function markJustUnlocked(runId: string) {
+  if (typeof window === "undefined") return;
+  try { sessionStorage.setItem(`${JUST_PREFIX}${runId}`, "1"); } catch {}
+}
+export function consumeJustUnlocked(runId: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const v = sessionStorage.getItem(`${JUST_PREFIX}${runId}`);
+    if (v) sessionStorage.removeItem(`${JUST_PREFIX}${runId}`);
+    return v === "1";
+  } catch { return false; }
+}

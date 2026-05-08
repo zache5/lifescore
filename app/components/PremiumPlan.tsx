@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   AlertCircle, Calculator, MessageSquare, BarChart3, FileText,
-  ListChecks, ChevronDown, ArrowRight, ChevronUp,
+  ListChecks, ChevronDown, ArrowRight, ChevronUp, CheckCircle,
 } from "lucide-react";
 import type { ScoreResult } from "../data/scoring";
 import { buildRoadmap } from "../lib/roadmap";
@@ -26,13 +26,14 @@ const SECTIONS = [
   { id: "premium-scripts", label: "Scripts", icon: MessageSquare },
 ] as const;
 
-export default function PremiumPlan({ result, age, income, savings, dependents, runId }: {
+export default function PremiumPlan({ result, age, income, savings, dependents, runId, justUnlocked = false }: {
   result: ScoreResult;
   age: number;
   income: string;
   savings: string;
   dependents: string;
   runId: string;
+  justUnlocked?: boolean;
 }) {
   const phases = useMemo(() => buildRoadmap(result), [result]);
   const inaction = useMemo(
@@ -81,6 +82,39 @@ export default function PremiumPlan({ result, age, income, savings, dependents, 
 
   return (
     <div className="space-y-6">
+      {/* Welcome banner: shown only on the first load after Stripe verification.
+          Gives users a clear "you're in, here's where to start" moment. */}
+      {justUnlocked && (
+        <motion.div
+          className="rounded-2xl p-6 sm:p-7 border-2 no-print"
+          style={{ borderColor: "var(--green)", background: "var(--green-light)", boxShadow: "var(--shadow-md)" }}
+          initial={{ opacity: 0, y: -8, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.4, ease: "easeOut" }}
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: "var(--green)", color: "#ffffff" }} aria-hidden="true">
+              <CheckCircle size={22} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-widest mb-1" style={{ color: "var(--green)" }}>You're in</p>
+              <h3 className="heading-serif text-2xl sm:text-3xl mb-2" style={{ color: "var(--text)" }}>Welcome to your full plan</h3>
+              <p className="text-sm leading-relaxed mb-4" style={{ color: "var(--text-secondary)" }}>
+                Your unlock is permanent and tied to this URL. Bookmark this page or scroll down to email yourself a copy. Below you'll find your 90-day plan, personalized math, sourced data, and conversation scripts.
+              </p>
+              <p className="text-sm font-semibold mb-3" style={{ color: "var(--text)" }}>Where to start: Week 1.</p>
+              <a
+                href="#premium-plan"
+                className="inline-flex items-center gap-2 text-white font-semibold py-3 px-5 rounded-xl text-sm transition-transform hover:scale-[1.02]"
+                style={{ background: "var(--accent)" }}
+              >
+                Take me to Week 1 <ArrowRight size={14} aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+        </motion.div>
+      )}
+
       {/* Cost of inaction headline - the hook */}
       <motion.div
         id="premium-cost"

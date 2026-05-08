@@ -27,7 +27,7 @@ import ReportArtifact from "./components/ReportArtifact";
 import { loadState, saveState, clearState } from "./lib/persistence";
 import { decodeShare, encodeShare, buildShareUrl } from "./lib/share";
 import { getProfileInsights } from "./lib/profileInsights";
-import { isUnlocked, setUnlocked } from "./lib/entitlement";
+import { isUnlocked, setUnlocked, markJustUnlocked, consumeJustUnlocked } from "./lib/entitlement";
 import type { ScoreResult, CategoryScore } from "./data/scoring";
 
 // ─── ICONS BY CATEGORY ───
@@ -99,6 +99,7 @@ export default function App() {
             .then((data) => {
               if (data?.ok && data?.runId === runIdForVerify) {
                 setUnlocked(runIdForVerify, "stripe", sessionId);
+                markJustUnlocked(runIdForVerify);
                 // Force re-read from localStorage so the gate flips.
                 window.dispatchEvent(new Event("lifescore:unlock-changed"));
                 // Strip session_id from URL but keep the result hash.
@@ -810,10 +811,15 @@ function ResultsReport({ result, age, income, savings, dependents, answers, onRe
     [age, income, savings, dependents, answers]
   );
   const [unlocked, setUnlockedState] = useState(false);
+  const [justUnlocked, setJustUnlocked] = useState(false);
   useEffect(() => {
     setUnlockedState(isUnlocked(runId));
+    setJustUnlocked(consumeJustUnlocked(runId));
     // App can fire this after verifying a Stripe session_id on mount.
-    const handler = () => setUnlockedState(isUnlocked(runId));
+    const handler = () => {
+      setUnlockedState(isUnlocked(runId));
+      setJustUnlocked(consumeJustUnlocked(runId));
+    };
     if (typeof window !== "undefined") window.addEventListener("lifescore:unlock-changed", handler);
     return () => {
       if (typeof window !== "undefined") window.removeEventListener("lifescore:unlock-changed", handler);
@@ -902,15 +908,11 @@ function ResultsReport({ result, age, income, savings, dependents, answers, onRe
 
   function printReport() {
     if (typeof window === "undefined") return;
-    // Expand every category and the full action plan so the printout is the
-    // complete report, not just whatever the user happened to have open.
-    expandAllCats();
-    setShowAllPlans(true);
-    // Wait for the next render + animation frame so the DOM reflects the
-    // expanded state before the print dialog snapshots it.
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => window.print());
-    });
+    // Open the dedicated /report route in a new tab. It's a print-optimized
+    // layout (cover page, real page breaks, every section expanded) and auto-
+    // fires the print dialog when ?print=1 is present.
+    const encoded = encodeShare({ age, income, savings, dependents, answers });
+    window.open(`/report?print=1#r=${encoded}`, "_blank", "noopener");
   }
 
   function openShareImage() {
@@ -1218,12 +1220,6 @@ function ResultsReport({ result, age, income, savings, dependents, answers, onRe
         <div id="premium-anchor" />
         {unlocked ? (
           <div className="mb-6 space-y-6">
-            <ReportArtifact
-              permalink={typeof window !== "undefined" ? buildShareUrl({ age, income, savings, dependents, answers }) : ""}
-              score={result.overall}
-              archetype={result.archetype}
-              onPrint={printReport}
-            />
             <PremiumPlan
               result={result}
               age={age}
@@ -1231,6 +1227,13 @@ function ResultsReport({ result, age, income, savings, dependents, answers, onRe
               savings={savings}
               dependents={dependents}
               runId={runId}
+              justUnlocked={justUnlocked}
+            />
+            <ReportArtifact
+              permalink={typeof window !== "undefined" ? buildShareUrl({ age, income, savings, dependents, answers }) : ""}
+              score={result.overall}
+              archetype={result.archetype}
+              onPrint={printReport}
             />
           </div>
         ) : (
